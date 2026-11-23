@@ -1,0 +1,159 @@
+# Diário de execução
+
+Registro do que foi feito em cada sessão de trabalho, dos impasses encontrados e de como foram resolvidos.
+
+**Legenda:** 🧱 avanço · ⚠️ impasse · ✅ solução · 💡 aprendizado
+
+---
+
+## Semana 1 — Planejamento e Fase 0
+
+### Sábado, 14/11/2026 — Planejamento e criação das VMs
+
+🧱 Defini o escopo do projeto: um SOC para a empresa fictícia NovaTech Ltda., com seis frentes (arquitetura, detecção, vulnerabilidades, FIM, resposta e postura de segurança) e um incidente completo no final. Cada fase tem um critério de conclusão.
+
+🧱 Criei o repositório com a estrutura de pastas e as cinco VMs: `wazuh-server`, `ws-financeiro01`, `srv-app01`, `srv-web01` e `atacante`.
+
+⚠️ **Impasse: Wazuh 4.14 ou Wazuh 5.0?** O Wazuh 5.0 traz novidades (regras Sigma, novo modelo de dados), mas ainda está em beta.
+✅ Fiquei na linha 4.14.x, que é a estável. Além disso, a documentação e a comunidade da 4.x são muito mais maduras.
+
+⚠️ **Impasse: rede em modo Bridge ou rede isolada?** O Bridge parecia mais simples, porque as VMs ganhariam IP do roteador de casa.
+✅ Optei por uma NAT Network isolada (`10.10.10.0/24`). O laboratório vai ter ativos propositalmente vulneráveis e ataques simulados; em Bridge, tudo isso ficaria exposto à rede de casa (ou à rede de qualquer lugar onde o notebook estivesse). Além disso, a faixa de IP mudaria a cada rede Wi-Fi e quebraria a configuração dos agentes.
+
+💡 Isolar o ambiente de testes é uma decisão de segurança, não só de infraestrutura.
+
+---
+
+### Domingo, 15/11/2026 — Fase 0 concluída
+
+🧱 Criei a NAT Network `LabNovaTech` sem DHCP e configurei IP fixo, hostname e fuso horário em todas as VMs. Instalei os pacotes básicos que faltavam nas instalações mínimas do Rocky, criei o usuário administrativo `fabio.adm` nos servidores Linux e as contas `adm.local` e `maria.silva` no Windows.
+
+🧱 Instalei o Nginx no `srv-web01` com uma página da NovaTech, que será alvo do FIM na Fase 2.
+
+⚠️ **Impasse: a VM Windows não conseguia alcançar os servidores Linux.**
+
+As VMs Linux estavam hospedadas no VirtualBox, enquanto a VM Windows 11 permanecia no VMware Workstation. Como a NAT Network do VirtualBox é uma rede interna ao hipervisor, a VM Windows não conseguia acessá-la diretamente.
+
+✅ **Solução: integração das redes VMware e VirtualBox.**
+
+Mantivemos o Windows 11 no VMware e configuramos uma interface de rede adicional para comunicação com o laboratório no VirtualBox. Para isso, criamos a rede virtual `VMnet3` no VMware, configurada em modo **Bridged**, vinculada ao adaptador Host-Only do VirtualBox.
+
+A VM Windows passou a utilizar dois adaptadores de rede:
+
+- **Adaptador 1 – NAT:** responsável pelo acesso à internet, recebendo configurações de rede automaticamente (DHCP).
+- **Adaptador 2 – VMnet3:** responsável pela comunicação com as VMs Linux do laboratório, utilizando IP estático `10.10.10.20/24`, sem gateway ou DNS configurados.
+
+A rede Host-Only do VirtualBox foi configurada na faixa `10.10.10.0/24`, permitindo a comunicação entre as máquinas:
+
+| Máquina | Endereço IP |
+|---|---|
+| Host físico (VirtualBox Host-Only) | `10.10.10.1` |
+| Wazuh Server | `10.10.10.10` |
+| Windows 11 (VMware) | `10.10.10.20` |
+| Linux Server | `10.10.10.30` |
+| Web Server | `10.10.10.40` |
+| Atacante | `10.10.10.50` |
+
+Com essa configuração, preservamos o ambiente Windows no VMware, mantivemos os servidores Linux no VirtualBox e estabelecemos a comunicação entre as máquinas sem comprometer o acesso à internet.
+
+⚠️ **Impasse: sincronização de horário.** Não conhecia bem o NTP (Network Time Protocol) e não sabia como configurar em sistemas diferentes. Caso você não conheça também, é um protocolo de rede utilizado para sincronizar os relógios dos computadores, evitando divergências entre os relógios. Para um SIEM, isso é extremamente importante, para que seja possível analisar a ordem correta dos ocorridos.
+
+✅ Transformei o `wazuh-server` em servidor NTP interno (chrony, com `allow 10.10.10.0/24`), sincronizando com o NTP.br. Os Linux usam chrony apontando para ele e o Windows usa o `w32tm`.
+
+💡 Sem horário sincronizado, a linha do tempo de um incidente fica errada. Também aprendi que, ao restaurar um snapshot, o relógio volta para a data do snapshot e precisa ser corrigido à mão (`chronyc makestep` / `w32tm /resync /force`).
+
+🧱 Validei a comunicação por nome entre todas as VMs (via arquivo `hosts`) e tirei o snapshot `00-baseline` de cada uma.
+
+---
+
+## Semana 2 — Fase 1 e início da Fase 2
+
+### Segunda-feira, 16/11/2026 — README
+
+🧱 Escrevi a primeira versão do README, com o cenário, a arquitetura, o roadmap e a tabela de resultados (a ser preenchida ao fim de cada fase).
+
+---
+
+### Terça-feira, 17/11/2026 — Servidor e grupos
+
+🧱 Conferi a saúde do `wazuh-server` (serviços, cluster do indexer, Filebeat e disco) e criei a política de retenção de 30 dias para os índices `wazuh-alerts-*` e `wazuh-archives-*`. Porém, por questões de memória, decidi diminuir essa retenção para apenas 3 dias.
+
+🧱 Ativei o armazenamento dos eventos brutos (archives) para poder ver, na Fase 3, eventos que não geram alerta.
+
+🧱 Criei os grupos `windows-workstations`, `linux-servers` e `web-servers`, com um `agent.conf` para cada.
+
+💡 Importândia dos grupos `agent.conf`: Em vez de configurar individualmente cada agente, organizei as máquinas em grupos de acordo com seu sistema operacional e sua função na infraestrutura. Dessa forma, aplicamos configurações específicas para cada categoria de equipamento, tendo assim, um gerenciamento centralizado de agentes por grupos.
+
+O arquivo `agent.conf` contém configurações centralizadas que o Wazuh Manager distribui aos agentes pertencentes a determinado grupo.
+
+---
+
+### Quarta-feira, 18/11/2026 — Agentes
+
+🧱 Instalei os agentes no `srv-app01` e no `srv-web01` (este em dois grupos) e configurei as regras do auditd com as chaves `audit-wazuh-*`, que o ruleset padrão do Wazuh já reconhece.
+
+🧱 O Windows já possui mecanismos nativos de auditoria, mas eles não oferecem, por padrão, toda a visibilidade necessária para uma investigação de segurança. É por isso que decidi adicionar o Sysmon, que monitora e registra atividades de baixo nível do sistema operacional diretamente no Visualizador de Eventos (Event Viewer). Além disso, o Sysmon permite personalizar o que será monitorado por meio de um arquivo de configuração XML. A configuração `sysmon-modular`, mantida pela comunidade, reúne regras organizadas em módulos para monitorar diferentes comportamentos.
+
+![alt text](sysmon-test.png)
+
+🧱 No Windows, habilitei o PowerShell Script Block Logging e configuramos as políticas de auditoria. Quando habilitado, ele registra o conteúdo dos blocos de script processados pelo PowerShell. 
+
+🧱 Também ativei as políticas de auditoria e a linha de comando no evento 4688. O evento 4688 pertence ao Security Log e registra a criação de um novo processo. Depois instalei o agente. 
+
+💡 O auditd (Linux Audit Daemon) é o serviço responsável por registrar eventos de auditoria no Linux, permitindo acompanhar atividades realizadas no sistema operacional, principalmente aquelas relacionadas à segurança, autenticação, permissões e alterações em arquivos críticos. Pode pensar nele como a versão do Event Viewer (Windows), para Linux (sem interface, é claro).
+
+💡 Usei os GUIDs das subcategorias do `auditpol` em vez dos nomes, porque os nomes mudam conforme o idioma do Windows.
+
+💡 Desativei o repositório do Wazuh nos Linux após instalar o agente, para um `dnf update` não atualizar o agente para uma versão maior que a do manager.
+
+---
+
+### Quinta-feira, 19/11/2026 — Validação da coleta e planejamento da Fase 2
+
+🧱 Executei os testes de validação da Fase 1 (logon falho, Sysmon, 4688, 4104, criação de usuário, SSH falho, sudo, leitura do shadow e acesso web) e conferi cada evento no Threat Hunting ou nos archives. Resultado em [`simulations/fase1-validacao-coleta.md`](../simulations/fase1-validacao-coleta.md).
+
+🧱 Snapshot `01-fase1-agentes` de todas as VMs. Planejei a Fase 2: FIM, gestão de vulnerabilidades e SCA.
+
+---
+
+### Sexta-feira, 20/11/2026 — FIM no Linux
+
+🧱 Configurei o FIM em tempo real com *who-data* e *report_changes* nos arquivos críticos do Linux e no diretório do site.
+
+![alt text](fimapp.png)
+
+---
+
+### Sábado, 21/11/2026 — Cenários de FIM no Linux
+
+🧱 Executei os seis cenários de FIM no `srv-app01` e no `srv-web01` (alteração do `sshd_config`, persistência via cron, ferramenta em `/tmp`, permissão perigosa, exclusão e defacement do site), documentei os alertas e reverti cada alteração.
+
+![alt text](srv-cenarios-2.1.4.png)
+![alt text](srv-web01-2.1.4.png)
+
+💡 Os alertas com *who-data* respondem as quatro perguntas de uma investigação: o que mudou, quando, quem mudou e com qual processo. As próprias reversões também geram alertas, o que mostra que mudanças legítimas ficam registradas.
+
+---
+
+### Domingo, 22/11/2026 — FIM no Windows, gestão de vulnerabilidades e SCA (Fase 2 concluída)
+
+🧱 Configurei o FIM no Windows (arquivo `hosts`, pastas de inicialização e chaves `Run`/`RunOnce`) e executei os cenários, com a reversão de cada um.
+
+💡 No Windows, o registro só é verificado em varreduras agendadas. Reduzi a frequência para 10 minutos no laboratório. O Sysmon (evento 13) vê a mesma alteração na hora, o que vai ser a base da regra DET-003.
+
+🧱 Montei um cenário de teste com o 7-Zip desatualizado para validar o monitoramento da CVE-2025-0411 (contorno do Mark-of-the-Web, corrigida na versão 24.09). Em cerca de 10 minutos, o 7-Zip 24.08 apareceu no inventário e, em seguida, as CVEs associadas apareceram no módulo de vulnerabilidades, com alerta em Threat Hunting (`rule.groups:vulnerability-detector and agent.name:ws-financeiro01`).
+
+![CVE-2025-0411 detectada no ws-financeiro01](img/ws-financeiro-cve.png)
+
+🧱 Classifiquei a CVE como prioridade P1: apesar do CVSS 7.0 (severidade "alta", e não crítica), ela consta no catálogo KEV da CISA, ou seja, tem exploração confirmada. Atualizei o 7-Zip, aguardei o inventário seguinte e confirmei que a CVE saiu da lista do agente. Detalhes em [`reports/vulnerabilidades.md`](../reports/vulnerabilidades.md).
+
+💡 Priorizar só pelo CVSS esconde o que está sendo explorado de verdade. A exploração ativa pesa mais que a nota.
+
+🧱 Registrei a linha de base do SCA (estação Windows em 25%, política CIS Microsoft Windows 10 Enterprise v4.0.0), apliquei os scripts de hardening no Windows e nos Linux e documentei os riscos aceitos com seus controles compensatórios.
+
+⚠️ **Impasse: a nota CIS do Windows não mudava depois do hardening.** Mesmo após aplicar o script e reiniciar a VM, o dashboard continuava em 25%.
+✅ Dois motivos. Primeiro, a conta: a nota é aprovados ÷ (aprovados + reprovados), e com 107 aprovados e 311 reprovados cada controle corrigido soma só cerca de 0,24 ponto. Segundo, a avaliação exibida era anterior ao hardening. Conferi a configuração com o mesmo comando que o SCA executa (`secedit /export` + `Select-String`), forcei uma nova avaliação reiniciando o agente e acompanhei o campo **End scan**. Também acrescentei ao script a idade mínima de senha (`/minpwage:1`), que estava faltando. Resultado final: de 25% para 28%.
+
+💡 Em um benchmark com centenas de controles, a nota geral é uma métrica ruim para mostrar uma correção pontual. Passei a acompanhar o status de cada controle escolhido, pelo ID, e a registrar antes e depois.
+
+🧱 Snapshot `02-fase2-monitoramento` de todas as VMs. **Fase 2 concluída.**

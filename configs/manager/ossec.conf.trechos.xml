@@ -1,0 +1,36 @@
+<!--
+  Trechos alterados no /var/ossec/etc/ossec.conf do wazuh-server.
+  Este NAO e o arquivo completo: apenas as secoes modificadas no projeto.
+  O arquivo completo nao e publicado porque contem dados do ambiente.
+  Depois de alterar o ossec.conf: systemctl restart wazuh-manager
+-->
+
+<!-- Fase 1: guardar todos os eventos (archives) em JSON, alem dos alertas -->
+<global>
+  <jsonout_output>yes</jsonout_output>
+  <alerts_log>yes</alerts_log>
+  <logall>no</logall>
+  <logall_json>yes</logall_json>
+  <!-- demais opcoes do bloco global mantidas no padrao -->
+</global>
+
+<!-- Fase 1: recepcao de eventos dos agentes em todas as interfaces -->
+<remote>
+  <connection>secure</connection>
+  <port>1514</port>
+  <protocol>tcp</protocol>
+</remote>
+
+<!-- Fase 2: deteccao de vulnerabilidades (formato 4.8+, feed Wazuh CTI) -->
+<vulnerability-detection>
+  <enabled>yes</enabled>
+  <index-status>yes</index-status>
+  <feed-update-interval>60m</feed-update-interval>
+</vulnerability-detection>
+
+<!--
+  Tambem alterado no /etc/filebeat/filebeat.yml (modulo wazuh):
+    archives:
+      enabled: true
+  Seguido de: systemctl restart filebeat
+-->

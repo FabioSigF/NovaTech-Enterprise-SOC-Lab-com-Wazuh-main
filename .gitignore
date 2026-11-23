@@ -1,0 +1,16 @@
+# Nunca versionar credenciais ou material criptografico do Wazuh
+wazuh-passwords.txt
+wazuh-install-files.tar
+*.key
+*.pem
+*.crt
+authd.pass
+client.keys
+
+# Exportacoes brutas grandes (publicar apenas recortes sanitizados)
+*.ndjson
+archives*.json
+
+# Arquivos de sistema
+.DS_Store
+Thumbs.db

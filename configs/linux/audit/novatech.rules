@@ -1,0 +1,18 @@
+# /etc/audit/rules.d/novatech.rules
+# Chaves audit-wazuh-* sao reconhecidas pelo ruleset padrao do Wazuh.
+# Carregar com: augenrules --load && auditctl -l
+
+# Arquivos de identidade e privilegio (escrita e atributos)
+-w /etc/passwd -p wa -k audit-wazuh-w
+-w /etc/shadow -p wa -k audit-wazuh-w
+-w /etc/group -p wa -k audit-wazuh-w
+-w /etc/sudoers -p wa -k audit-wazuh-w
+-w /etc/sudoers.d/ -p wa -k audit-wazuh-w
+-w /etc/ssh/sshd_config -p wa -k audit-wazuh-w
+
+# Leitura do shadow (coleta de credenciais)
+-w /etc/shadow -p r -k audit-wazuh-r
+
+# Comandos executados como root (em producao, seria filtrado)
+-a exit,always -F arch=b64 -S execve -F euid=0 -k audit-wazuh-c
+-a exit,always -F arch=b32 -S execve -F euid=0 -k audit-wazuh-c

@@ -1,0 +1,20 @@
+<!--
+  NovaTech SOC Lab - regras personalizadas
+  Destino: /var/ossec/etc/rules/local_rules.xml
+  Faixa de IDs reservada ao projeto: 100000-120000
+
+  | Faixa         | Uso                          |
+  | 100100-100199 | Autenticacao (DET-001)       |
+  | 100200-100299 | Contas e grupos (DET-002)    |
+  | 100300-100399 | Persistencia (DET-003)       |
+  | 100400-100499 | Evasao de defesa (DET-004)   |
+  | 100500-100599 | Execucao/PowerShell (DET-005)|
+  | 100600-100699 | Linux/privilegios (DET-006)  |
+
+  Status: Fase 3 ainda nao iniciada. Cada regra entra aqui depois de
+  testada no wazuh-logtest e documentada na sua ficha DET-XXX.md.
+-->
+
+<group name="novatech,">
+
+</group>
