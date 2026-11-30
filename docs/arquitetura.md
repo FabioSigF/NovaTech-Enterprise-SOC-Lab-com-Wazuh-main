@@ -6,7 +6,7 @@ O laboratório simula a infraestrutura da NovaTech Ltda.: uma estação de traba
 
 ```mermaid
 flowchart TB
-    subgraph LAB["Rede isolada · NAT Network LabNovaTech · 10.10.10.0/24"]
+    subgraph LAB["Rede do laboratório · Host-Only VirtualBox + VMnet3 · 10.10.10.0/24"]
         direction TB
         K["atacante (Kali)<br/>10.10.10.50"]
         S["wazuh-server · 10.10.10.10<br/>Manager · Indexer · Dashboard · NTP"]
@@ -28,15 +28,16 @@ flowchart TB
 | --- | --- | --- | --- | --- | --- | --- |
 | wazuh-server | SIEM/XDR e NTP interno | Rocky Linux | 10.10.10.10 (adaptador 2) | 4 | 8 GB | — |
 | ws-financeiro01 | Estação de trabalho | Windows 11 | 10.10.10.20 | 2 | 4 GB | windows-workstations |
-| srv-app01 | Servidor de aplicação | Rocky Linux (mínimo) | 10.10.10.30 | 1–2 | 2 GB | linux-servers |
-| srv-web01 | Servidor web | Rocky Linux (mínimo) + Nginx | 10.10.10.40 | 1 | 2 GB | linux-servers, web-servers |
+| srv-app01 | Servidor de aplicação | Rocky Linux 10 (mínimo) | 10.10.10.30 | 1–2 | 2 GB | linux-servers |
+| srv-web01 | Servidor web | Rocky Linux 10 (mínimo) + Nginx | 10.10.10.40 | 1 | 2 GB | linux-servers, web-servers |
 | atacante | Simulação de ameaças | Kali Linux | 10.10.10.50 | 2 | 2–4 GB | — (não monitorado) |
 
 ## Rede
 
-- **Hipervisor:** VirtualBox 7.x para todas as VMs, exceto a VM Windows, que está na VMware.
-- **NAT Network `LabNovaTech`:** `10.10.10.0/24`, DHCP desativado, gateway `10.10.10.1`, DNS `1.1.1.1` e `8.8.8.8`. As VMs se comunicam entre si e têm internet para atualizações, mas ficam isoladas da rede doméstica.
-- **wazuh-server com dois adaptadores:** o adaptador 1 mantém o IP original da instalação (os certificados do indexer e do dashboard dependem dele) e é usado para acessar o dashboard. O adaptador 2 está na NAT Network, com IP fixo e sem gateway, e recebe os agentes.
+- **Hipervisores:** VirtualBox 7.x para o wazuh-server, os servidores Linux e o Kali; VMware Workstation para a estação Windows.
+- **Rede do laboratório (`10.10.10.0/24`):** rede Host-Only do VirtualBox, com o host físico em `10.10.10.1`. A VM Windows entra nela pela `VMnet3` (bridged sobre o adaptador Host-Only). IPs fixos, sem gateway e sem DNS nesta interface.
+- **Internet:** cada VM tem um segundo adaptador em NAT, com DHCP, usado só para atualizações.
+- **wazuh-server com dois adaptadores:** o adaptador 1 mantém o IP original da instalação (os certificados do indexer e do dashboard dependem dele) e é usado para acessar o dashboard. O adaptador 2 está na rede do laboratório, com IP fixo, e recebe os agentes.
 - **Resolução de nomes:** arquivo `hosts` idêntico em todas as VMs (não há servidor DNS no laboratório).
 
 ```
@@ -82,14 +83,15 @@ Os índices `wazuh-alerts-*` e `wazuh-archives-*` são apagados após 30 dias pe
 | --- | --- |
 | `00-baseline` | Fim da Fase 0: rede, hostnames, NTP e pacotes base |
 | `01-fase1-agentes` | Fim da Fase 1: agentes ativos e telemetria validada |
-| `02-fase2-monitoramento` | Fim da Fase 2 (pendente) |
+| `02-fase2-monitoramento` | FIM e gestão de vulnerabilidades concluídos (22/11) |
 
 ## Decisões de arquitetura
 
 | Decisão | Alternativa descartada | Motivo |
 | --- | --- | --- |
 | Wazuh 4.14.x | Wazuh 5.0 | O 5.0 ainda está em beta; o projeto precisa ser reproduzível |
-| NAT Network isolada | Bridge | Ativos vulneráveis e ataques simulados não podem alcançar a rede doméstica |
+| Rede Host-Only (+ NAT para internet) | Bridge | Ativos vulneráveis e ataques simulados não podem alcançar a rede doméstica |
+| Windows no VMware, integrado pela `VMnet3` | Migrar o Windows para o VirtualBox | Preservar o ambiente Windows existente; a ponte entre a VMnet3 e a Host-Only resolve a comunicação |
 | Segundo adaptador no wazuh-server | Trocar o IP do servidor | Os certificados do indexer e do dashboard dependem do IP original |
 | NTP interno | Cada VM com sua própria fonte | Uma única referência de horário para a linha do tempo dos incidentes |
 | Archives indexados | Apenas alertas | Detecções novas exigem ver eventos que nenhuma regra pega |

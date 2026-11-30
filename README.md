@@ -55,11 +55,11 @@ A NovaTech é uma empresa fictícia com uma estação de trabalho do setor Finan
 | --- | --- | --- | --- |
 | `wazuh-server` | SIEM/XDR: Manager, Indexer e Dashboard; servidor NTP interno | Rocky Linux | 10.10.10.10 |
 | `ws-financeiro01` | Estação de trabalho corporativa | Windows 11 | 10.10.10.20 |
-| `srv-app01` | Servidor de aplicação | Rocky Linux | 10.10.10.30 |
-| `srv-web01` | Servidor web (Nginx) | Rocky Linux | 10.10.10.40 |
+| `srv-app01` | Servidor de aplicação | Rocky Linux 10 | 10.10.10.30 |
+| `srv-web01` | Servidor web (Nginx) | Rocky Linux 10 | 10.10.10.40 |
 | `atacante` | Simulação de ameaças (usado a partir da Fase 4) | Kali Linux | 10.10.10.50 |
 
-Todas as VMs ficam em uma rede NAT isolada do VirtualBox (`10.10.10.0/24`), separada da rede doméstica, porque o laboratório contém ativos propositalmente vulneráveis.
+As VMs se comunicam por uma rede de laboratório na faixa `10.10.10.0/24`, separada da rede doméstica, porque o laboratório contém ativos propositalmente vulneráveis. Os servidores Linux usam a rede Host-Only do VirtualBox, e a estação Windows, que roda no VMware, entra nessa mesma rede pela `VMnet3`, configurada em modo bridged sobre o adaptador Host-Only. O acesso à internet de cada VM é feito por um segundo adaptador, em NAT.
 
 *Observação: o endereçamento representa o planejamento da rede do laboratório e poderá ser atualizado conforme a implementação.*
 
@@ -69,7 +69,7 @@ Todas as VMs ficam em uma rede NAT isolada do VirtualBox (`10.10.10.0/24`), sepa
 
 ```mermaid
 flowchart TB
-    subgraph LAB["Rede isolada do laboratório · 10.10.10.0/24"]
+    subgraph LAB["Rede do laboratório · Host-Only VirtualBox + VMnet3 · 10.10.10.0/24"]
         direction TB
         K["atacante (Kali)<br/>10.10.10.50"]
         S["wazuh-server · 10.10.10.10<br/>Manager · Indexer · Dashboard"]
@@ -224,8 +224,8 @@ O objetivo é manter um histórico técnico que permita reproduzir os cenários 
 | Fase | Entrega | Status |
 | --- | --- | --- |
 | 0. Preparação | Rede isolada, VMs, NTP, snapshots | ✅ Concluída |
-| 1. Infraestrutura | Agentes, grupos, Sysmon, auditd, validação da coleta | 🔄 Em andamento |
-| 2. Monitoramento | FIM, detecção de vulnerabilidades e SCA | ⏳ Planejada |
+| 1. Infraestrutura | Agentes, grupos, Sysmon, auditd, validação da coleta | ✅ Concluída |
+| 2. Monitoramento | FIM, detecção de vulnerabilidades e hardening CIS (SCA) | ✅ Concluída |
 | 3. Detection Engineering | Biblioteca de detecções próprias | ⏳ Planejada |
 | 4. Simulação de ataques | Atomic Red Team e matriz de cobertura | ⏳ Planejada |
 | 5. Resposta a incidentes | Active Response e runbook | ⏳ Planejada |
@@ -233,6 +233,16 @@ O objetivo é manter um histórico técnico que permita reproduzir os cenários 
 | 7. Portfólio | Vídeo de demonstração e publicação | ⏳ Planejada |
 
 O registro diário do que foi feito, dos problemas encontrados e de como foram resolvidos está em [`docs/diario.md`](docs/diario.md).
+
+### Resultados até agora
+
+| Indicador | Resultado |
+| --- | --- |
+| Endpoints monitorados | 3 (1 Windows, 2 Linux) |
+| Conformidade CIS — `ws-financeiro01` | 25% → **56%** ([relatório](reports/sca.md)) |
+| Conformidade CIS — `srv-app01` e `srv-web01` | 34% → **67%** |
+| Vulnerabilidade com exploração ativa (KEV) corrigida | CVE-2025-0411 no 7-Zip ([relatório](reports/vulnerabilidades.md)) |
+| Falhas de medição do SCA identificadas | Checks reprovados só por causa do idioma (pt-BR) e 3 erros na política CIS do Rocky Linux 10 |
 
 ## 8. Telemetria coletada
 
@@ -305,10 +315,7 @@ wazuh-enterprise-soc-lab/
 
 **Passos resumidos:**
 
-1. Criar a NAT Network isolada:
-   ```bash
-   VBoxManage natnetwork add --netname LabNovaTech --network "10.10.10.0/24" --enable --dhcp off
-   ```
+1. Criar a rede Host-Only do VirtualBox na faixa `10.10.10.0/24` (o host fica com `10.10.10.1`) e colocar nela o adaptador de laboratório de cada VM Linux. Para uma VM no VMware, criar uma rede virtual (ex.: `VMnet3`) em modo bridged sobre o adaptador Host-Only do VirtualBox.
 2. Instalar o Wazuh no `wazuh-server` seguindo o [guia de instalação oficial](https://documentation.wazuh.com/current/installation-guide/index.html).
 3. Configurar IPs fixos, hostnames e NTP em todas as VMs ([`docs/arquitetura.md`](docs/arquitetura.md)).
 4. Criar os grupos de agentes e copiar os `agent.conf` de [`configs/manager/`](configs/manager/).

@@ -1,6 +1,6 @@
 # Relatório de gestão de vulnerabilidades — NovaTech
 
-**Status:** em andamento (Fase 2)
+**Status:** concluído (Fase 2)
 
 ## 1. Linha de base
 

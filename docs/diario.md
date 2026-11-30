@@ -156,4 +156,53 @@ O arquivo `agent.conf` contém configurações centralizadas que o Wazuh Manager
 
 💡 Em um benchmark com centenas de controles, a nota geral é uma métrica ruim para mostrar uma correção pontual. Passei a acompanhar o status de cada controle escolhido, pelo ID, e a registrar antes e depois.
 
-🧱 Snapshot `02-fase2-monitoramento` de todas as VMs. **Fase 2 concluída.**
+🧱 Snapshot `02-fase2-monitoramento` de todas as VMs. FIM e gestão de vulnerabilidades concluídos; o hardening CIS continuou nas sessões seguintes.
+
+---
+
+## Semana 3 — Hardening CIS e fechamento da Fase 2
+
+### Segunda-feira, 23/11/2026 — Diagnóstico do SCA no Linux
+
+🧱 Exportei os checks do SCA do `srv-app01` (37,7%: 60 aprovados e 99 reprovados, depois do primeiro script de hardening) e analisei cada falha para escolher o que corrigir.
+
+⚠️ **Impasse: checks que não faziam sentido.** Cerca de 37 checks falhavam numa instalação mínima: pacotes que nem estavam instalados (CUPS, telnet, Samba) e permissões que já vinham corretas de fábrica (`/etc/passwd`, `/etc/shadow`).
+✅ Esses checks procuram textos em inglês, como `package cups is not installed` e `Access: (0644/...)`. Com o sistema em português, a resposta vinha traduzida e o check falhava mesmo com o servidor em conformidade. Criei um override do serviço `wazuh-agent` com `LANG=C`, para que só o agente rode os comandos em inglês, sem mudar o idioma do sistema.
+
+💡 Antes de confiar no número de uma ferramenta, vale conferir se ela está medindo certo. Na mesma análise encontrei três erros na própria política do Rocky Linux 10 (checks 40151, 40163 e 40149), documentados em [`reports/sca.md`](../reports/sca.md).
+
+🧱 Montei o [`05-hardening-cis-rocky10.sh`](../configs/linux/05-hardening-cis-rocky10.sh) com 18 controles de maior valor: faillock, SSH restrito ao grupo `sshusers`, `sudo` com log próprio, `su` restrito, auditd desde o boot, envelhecimento de senhas e ajustes de sistema.
+
+---
+
+### Terça-feira, 24/11/2026 — Hardening do Linux e diagnóstico do Windows
+
+🧱 Executei o script 05 nos dois servidores Linux. No `srv-app01` usei o parâmetro `sem-faillock`, porque ele é o alvo do brute force das Fases 4 e 6 e a conta travaria antes de a senha ser descoberta. Resultado nos dois: **34% → 67%** (55 → 108 aprovados).
+
+| Antes | Depois |
+| --- | --- |
+| ![SCA srv-app01 antes](img/sca-srv-app01-antes.png) | ![SCA srv-app01 depois](img/sca-srv-app01-depois.png) |
+
+💡 Os aprovados subiram 48, bem mais do que as 18 correções do script. A diferença veio dos checks que deixaram de falhar só por causa do idioma.
+
+🧱 Exportei os checks do Windows (26,4%: 110 aprovados e 307 reprovados) e gerei o [`06-hardening-cis-windows.ps1`](../configs/windows/06-hardening-cis-windows.ps1) a partir das próprias regras do export, em blocos temáticos. Assim cada valor é exatamente o que o Wazuh confere.
+
+⚠️ **Impasse: o mesmo problema de idioma no Windows, sem a mesma solução.** Os 27 checks de auditoria (seção 17) usam `auditpol` com nomes de subcategoria em inglês, que o Windows em português não reconhece. No Windows não há como mudar o idioma só do agente.
+✅ Configurei as 27 políticas por GUID, que funciona em qualquer idioma (bloco H). Para que elas contem na nota, falta trocar o idioma das contas de sistema para inglês. Ficou como pendência.
+
+---
+
+### Sábado, 28/11/2026 — Hardening do Windows e fechamento da Fase 2
+
+⚠️ **Impasse: "a execução de scripts foi desabilitada neste sistema".** O PowerShell bloqueou o script de hardening.
+✅ Usei `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, que libera scripts só na janela atual, e `Unblock-File`, que remove a marca de arquivo baixado da internet (o mesmo Mark-of-the-Web da CVE do 7-Zip). Evitei mudar a política da máquina inteira, o que deixaria o Windows permanentemente mais fraco.
+
+🧱 Apliquei os blocos A, B, C, D, E, X e H: autenticação, rede, logs de firewall e de eventos, proteção contra malware, RDP endurecido e políticas de auditoria. Resultado: **25% → 56%** (107 → 236 aprovados).
+
+| Antes | Depois |
+| --- | --- |
+| ![SCA ws-financeiro01 antes](img/sca-ws-financeiro01-antes.png) | ![SCA ws-financeiro01 depois](img/sca-ws-financeiro01-depois.png) |
+
+💡 Deixei de propósito para depois da Fase 6 os controles que bloqueariam os ataques simulados (bloqueio de conta em 5 tentativas, LSASS protegido, regras ASR, Network Protection e Credential Guard). Primeiro preciso testar as detecções; depois aplico a prevenção e repito os ataques para mostrar a diferença.
+
+🧱 **Fase 2 concluída.** Detalhes de controles, riscos aceitos e pendências em [`reports/sca.md`](../reports/sca.md).
