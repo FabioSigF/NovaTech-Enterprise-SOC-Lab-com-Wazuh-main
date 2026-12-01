@@ -1,20 +1,254 @@
 <!--
+  ============================================================================
   NovaTech SOC Lab - regras personalizadas
   Destino: /var/ossec/etc/rules/local_rules.xml
-  Faixa de IDs reservada ao projeto: 100000-120000
+  Validar: /var/ossec/bin/wazuh-analysisd -t   (antes de reiniciar o manager)
 
-  | Faixa         | Uso                          |
-  | 100100-100199 | Autenticacao (DET-001)       |
-  | 100200-100299 | Contas e grupos (DET-002)    |
-  | 100300-100399 | Persistencia (DET-003)       |
-  | 100400-100499 | Evasao de defesa (DET-004)   |
-  | 100500-100599 | Execucao/PowerShell (DET-005)|
-  | 100600-100699 | Linux/privilegios (DET-006)  |
+  Indice
+  | Faixa         | Deteccao                                        | Teste com Invoke-AtomicTest |
+  | 100100-100101 | DET-001 Brute force SSH                         | Nao (usar hydra/sshpass)    |
+  | 100200-100202 | DET-002 Conta adicionada a Administradores      | T1136.001                   |
+  | 100300        | DET-003 Persistencia na chave Run               | T1547.001                   |
+  | 100400-100402 | DET-004 Tentativa de desativar o Defender       | T1562.001                   |
+  | 100500-100501 | DET-005 PowerShell ofuscado / download cradle   | T1059.001                   |
+  | 100600        | DET-006 Usuario adicionado ao grupo wheel       | Teste manual                |
+  | 115001-115005 | Tags MITRE do sysmon-modular                    | T1053.005, T1574.002,       |
+  |               |                                                 | T1218.010, T1518.001,       |
+  |               |                                                 | T1548.002                   |
 
-  Status: Fase 3 ainda nao iniciada. Cada regra entra aqui depois de
-  testada no wazuh-logtest e documentada na sua ficha DET-XXX.md.
+  Regra: uma regra so pode citar (if_sid / if_matched_sid) regras definidas
+  ANTES dela neste arquivo.
+  ============================================================================
 -->
 
-<group name="novatech,">
+
+<!-- ==========================================================================
+     LINUX
+     ========================================================================== -->
+
+<group name="novatech,linux,sshd,">
+
+  <!-- DET-001a: varias falhas SSH do mesmo IP. Gatilho do bloqueio na Fase 5 -->
+  <rule id="100100" level="10">
+    <if_sid>40111</if_sid>
+    <program_name>^sshd</program_name>
+    <description>NovaTech DET-001a: multiplas falhas de login SSH a partir de $(srcip)</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <!-- DET-001b: sucesso depois das falhas = senha provavelmente descoberta -->
+  <rule id="100101" level="13">
+    <if_sid>40112</if_sid>
+    <program_name>^sshd</program_name>
+    <description>NovaTech DET-001b: login SSH de $(dstuser) a partir de $(srcip) apos varias falhas (possivel brute force bem-sucedido)</description>
+    <mitre>
+      <id>T1110.001</id>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="novatech,linux,audit,privilege_escalation,">
+
+  <!-- DET-006: usuario adicionado ao grupo wheel (pode usar sudo) -->
+  <rule id="100600" level="12">
+    <if_group>audit</if_group>
+    <field name="audit.key">^audit-wazuh-c$</field>
+    <field name="audit.exe" type="pcre2">/(usermod|gpasswd)$</field>
+    <regex type="pcre2">\bwheel\b</regex>
+    <description>NovaTech DET-006: usuario adicionado ao grupo wheel via $(audit.exe) (auid $(audit.auid))</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+</group>
+
+
+<!-- ==========================================================================
+     WINDOWS - DETECCOES NOVATECH (DET-002 a DET-005)
+     ========================================================================== -->
+
+<group name="novatech,windows,account_manipulation,">
+
+  <!-- Apoio para a correlacao da DET-002: conta local criada -->
+  <rule id="100202" level="8">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4720$</field>
+    <description>NovaTech: conta local $(win.eventdata.targetUserName) criada por $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1136.001</id>
+    </mitre>
+  </rule>
+
+  <!-- DET-002: inclusao no grupo Administradores (SID igual em qualquer idioma) -->
+  <rule id="100200" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4732$</field>
+    <field name="win.eventdata.targetSid">^S-1-5-32-544$</field>
+    <description>NovaTech DET-002: conta $(win.eventdata.memberSid) adicionada ao grupo Administradores por $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+  <!-- DET-002 correlacao: conta criada e promovida em ate 10 minutos na mesma maquina -->
+  <rule id="100201" level="14" timeframe="600">
+    <if_sid>100200</if_sid>
+    <if_matched_sid>100202</if_matched_sid>
+    <same_location />
+    <description>NovaTech DET-002: conta criada e adicionada ao grupo Administradores em menos de 10 minutos</description>
+    <mitre>
+      <id>T1136.001</id>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="novatech,windows,sysmon,persistence,">
+
+  <!-- DET-003: valor criado nas chaves Run/RunOnce (HKLM ou HKCU) -->
+  <rule id="100300" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
+    <field name="win.system.eventID">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)CurrentVersion\\+Run(Once)?\\+</field>
+    <!-- Excecoes: instaladores legitimos que gravam na chave Run -->
+    <field name="win.eventdata.image" type="pcre2" negate="yes">(?i)\\+(msiexec|OneDriveSetup|OneDrive)\.exe$</field>
+    <description>NovaTech DET-003: valor $(win.eventdata.targetObject) criado na chave Run por $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="novatech,windows,defense_evasion,">
+
+  <!-- DET-004: comando no PowerShell (Script Block Logging) -->
+  <rule id="100400" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)Set-MpPreference.*-Disable(RealtimeMonitoring|BehaviorMonitoring|IOAVProtection|ScriptScanning|BlockAtFirstSeen)\s+(\$true|1)</field>
+    <description>NovaTech DET-004: tentativa de desativar protecoes do Defender via PowerShell</description>
+    <mitre>
+      <id>T1562.001</id>
+    </mitre>
+  </rule>
+
+  <!-- DET-004: mesmo comando na criacao de processo (powershell -Command, cmd, Atomic) -->
+  <rule id="100401" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
+    <field name="win.system.eventID">^1$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)Set-MpPreference.*-Disable\w+\s+(\$true|1)</field>
+    <description>NovaTech DET-004: processo $(win.eventdata.image) tentou desativar o Defender</description>
+    <mitre>
+      <id>T1562.001</id>
+    </mitre>
+  </rule>
+
+  <!-- DET-004: protecao em tempo real efetivamente desligada -->
+  <rule id="100402" level="14">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Microsoft-Windows-Windows Defender/Operational$</field>
+    <field name="win.system.eventID">^5001$</field>
+    <description>NovaTech DET-004: protecao em tempo real do Defender foi DESATIVADA</description>
+    <mitre>
+      <id>T1562.001</id>
+    </mitre>
+  </rule>
+
+</group>
+
+<group name="novatech,windows,execution,">
+
+  <!-- DET-005: PowerShell iniciado com comando em Base64 -->
+  <rule id="100500" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.channel">^Microsoft-Windows-Sysmon/Operational$</field>
+    <field name="win.system.eventID">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\+(powershell|pwsh)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\s-e(c|nc|ncodedcommand)?\s+[A-Za-z0-9+/=]{20,}</field>
+    <description>NovaTech DET-005: PowerShell executado com comando codificado em Base64 por $(win.eventdata.parentImage)</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+  </rule>
+
+  <!-- DET-005: download e execucao em memoria (download cradle) -->
+  <rule id="100501" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(IEX|Invoke-Expression).*(DownloadString|DownloadData|Net\.WebClient|Invoke-WebRequest|iwr\s)</field>
+    <description>NovaTech DET-005: script do PowerShell baixa e executa codigo em memoria</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+</group>
+
+
+<!-- ==========================================================================
+     WINDOWS - TAGS MITRE DO SYSMON-MODULAR
+     A configuracao sysmon-modular grava a tecnica no campo RuleName de cada
+     evento ("technique_id=...,technique_name=..."). Estas regras transformam
+     essas tags em alertas. Por virem da configuracao do Sysmon, podem gerar
+     mais volume que as DET: ajuste o nivel conforme o ruido observado.
+     ========================================================================== -->
+
+<group name="novatech,windows,sysmon,sysmon_modular,">
+
+  <rule id="115001" level="10">
+    <if_group>windows</if_group>
+    <field name="win.eventdata.ruleName" type="pcre2">technique_id=T1053,technique_name=Scheduled Task</field>
+    <description>Tarefa agendada criada em $(win.system.computer)</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+  </rule>
+
+  <rule id="115002" level="10">
+    <if_group>windows</if_group>
+    <field name="win.eventdata.ruleName" type="pcre2">technique_id=T1073,technique_name=DLL Side-Loading</field>
+    <description>Possivel DLL side-loading em $(win.system.computer)</description>
+    <mitre>
+      <id>T1574.002</id>
+    </mitre>
+  </rule>
+
+  <rule id="115003" level="10">
+    <if_group>windows</if_group>
+    <field name="win.eventdata.ruleName" type="pcre2">technique_id=T1218.010,technique_name=Regsvr32</field>
+    <description>Execucao via Regsvr32 (proxy de binario assinado) em $(win.system.computer)</description>
+    <mitre>
+      <id>T1218.010</id>
+    </mitre>
+  </rule>
+
+  <rule id="115004" level="10">
+    <if_group>windows</if_group>
+    <field name="win.eventdata.ruleName" type="pcre2">technique_id=T1518.001,technique_name=Security Software Discovery</field>
+    <description>Tentativa de descobrir softwares de seguranca em $(win.system.computer)</description>
+    <mitre>
+      <id>T1518.001</id>
+    </mitre>
+  </rule>
+
+  <rule id="115005" level="10">
+    <if_group>windows</if_group>
+    <field name="win.eventdata.ruleName" type="pcre2">technique_id=T1548.002,technique_name=Bypass User Access Control</field>
+    <description>Possivel contorno do UAC (escalacao de privilegio) em $(win.system.computer)</description>
+    <mitre>
+      <id>T1548.002</id>
+    </mitre>
+  </rule>
 
 </group>
