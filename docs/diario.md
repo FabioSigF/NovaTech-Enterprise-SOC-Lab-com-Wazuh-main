@@ -206,3 +206,49 @@ O arquivo `agent.conf` contém configurações centralizadas que o Wazuh Manager
 💡 Deixei de propósito para depois da Fase 6 os controles que bloqueariam os ataques simulados (bloqueio de conta em 5 tentativas, LSASS protegido, regras ASR, Network Protection e Credential Guard). Primeiro preciso testar as detecções; depois aplico a prevenção e repito os ataques para mostrar a diferença.
 
 🧱 **Fase 2 concluída.** Detalhes de controles, riscos aceitos e pendências em [`reports/sca.md`](../reports/sca.md).
+
+---
+
+## Semana 4 — Fase 3: Detection Engineering
+
+### Quarta-feira, 02/12/2026 — Atomic Red Team e o contorno do UAC
+
+🧱 Reorganizei o `local_rules.xml` por sistema e por detecção, com um índice no topo, e atualizei os IDs MITRE obsoletos das regras do sysmon-modular (por exemplo, T1073 → T1574.002 e T1088 → T1548.002).
+
+🧱 Executei os testes de T1548.002 (contorno do UAC com `fodhelper.exe` e `ComputerDefaults.exe`). O Wazuh detectou tudo com **regras nativas**: 92056 (nível 14), 92046, 92305 e 92306 (alteração de registro usada no contorno) e 92213 (nível 15, executável gravado numa pasta comum de malware).
+
+![T1548.002 no ws-financeiro01](img/ws-financeiro-mitre1548.png)
+
+💡 Antes de escrever uma regra, vale ver o que o Wazuh já pega sozinho. Neste caso, a cobertura nativa era completa.
+
+---
+
+### Quinta-feira, 03/12/2026 — DET-006 no Linux
+
+🧱 Validei a DET-006 no `srv-app01`: a regra 100600 disparou duas vezes ao adicionar e remover um usuário do grupo `wheel` com `gpasswd`. O alerta traz o `auid 1001`, que identifica quem fez login mesmo com o comando rodando via `sudo`.
+
+![DET-006 no srv-app01](img/srv-app-mitre1098.png)
+
+💡 Junto com a DET-006 aparecem alertas "Audit: Deleted: /etc/." (regra 80791). Não é ataque: o `gpasswd` apaga um arquivo temporário ao reescrever o `/etc/group`. Registrei como ruído conhecido na ficha.
+
+---
+
+### Sexta-feira, 04/12/2026 — DET-002, DET-003 e DET-005 no Windows
+
+🧱 **DET-002:** criei a conta e a coloquei no grupo Administradores. Dispararam a 100202 (conta criada) e a correlação 100201 (nível 14), que só existe porque a 100200 detectou a inclusão no grupo. No evento 4732, o grupo veio como `Administradores`, em português, o que confirmou a escolha de usar o SID `S-1-5-32-544` na regra.
+
+![DET-002 no ws-financeiro01](img/ws-financeiro01-mitre1136.png)
+
+🧱 **DET-003:** criei o valor `Updater` na chave `Run`. A 100300 disparou no mesmo segundo, com o processo e o executável no alerta.
+
+![DET-003 no ws-financeiro01](img/ws-financeiro01-mitre1547.png)
+
+💡 O evento bruto mostrou duas coisas. Os caminhos chegam com a barra invertida duplicada, o que justifica o `\\+` na regex. E o `ruleName` do sysmon-modular vem como `T1060,RunKey`, um formato diferente do que as regras 115001 a 115005 procuram. Isso explica por que a 115005 não disparou no teste do UAC.
+
+💡 No terminal, o `grep` avisou "arquivo binário coincide com o padrão" no `archives.json`. Isso acontece quando o arquivo tem algum caractere fora do texto comum; o `grep -a` força a leitura como texto.
+
+🧱 **DET-005:** o PowerShell com `-EncodedCommand` disparou a 100500 (nível 12). O teste de download em memória falhou porque o `srv-web01` não respondeu na porta 80; a confirmação da 100501 ficou pendente.
+
+![DET-005 no ws-financeiro01](img/ws-financeiro01-mitre1059.png)
+
+🧱 **Fase 3 concluída**, com DET-002, DET-003, DET-005 e DET-006 validadas e fichas em [`detections/`](../detections/). DET-001 e DET-004 ficaram para depois.

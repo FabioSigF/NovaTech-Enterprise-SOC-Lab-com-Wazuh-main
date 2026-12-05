@@ -226,7 +226,7 @@ O objetivo é manter um histórico técnico que permita reproduzir os cenários 
 | 0. Preparação | Rede isolada, VMs, NTP, snapshots | ✅ Concluída |
 | 1. Infraestrutura | Agentes, grupos, Sysmon, auditd, validação da coleta | ✅ Concluída |
 | 2. Monitoramento | FIM, detecção de vulnerabilidades e hardening CIS (SCA) | ✅ Concluída |
-| 3. Detection Engineering | Biblioteca de detecções próprias | ⏳ Planejada |
+| 3. Detection Engineering | Biblioteca de detecções próprias | ✅ Concluída |
 | 4. Simulação de ataques | Atomic Red Team e matriz de cobertura | ⏳ Planejada |
 | 5. Resposta a incidentes | Active Response e runbook | ⏳ Planejada |
 | 6. Incidente completo | Relatório NVT-2026-001 | ⏳ Planejada |
@@ -242,6 +242,7 @@ O registro diário do que foi feito, dos problemas encontrados e de como foram r
 | Conformidade CIS — `ws-financeiro01` | 25% → **56%** ([relatório](reports/sca.md)) |
 | Conformidade CIS — `srv-app01` e `srv-web01` | 34% → **67%** |
 | Vulnerabilidade com exploração ativa (KEV) corrigida | CVE-2025-0411 no 7-Zip ([relatório](reports/vulnerabilidades.md)) |
+| Detecções próprias validadas | 4 de 6: DET-002, DET-003, DET-005 e DET-006 ([biblioteca](detections/README.md)) |
 | Falhas de medição do SCA identificadas | Checks reprovados só por causa do idioma (pt-BR) e 3 erros na política CIS do Rocky Linux 10 |
 
 ## 8. Telemetria coletada
@@ -264,14 +265,14 @@ As configurações completas estão em [`configs/`](configs/).
 
 Cada detecção tem uma ficha em [`detections/`](detections/) com lógica, teste, evidência, falsos positivos conhecidos e resposta recomendada.
 
-| ID | Detecção | Fonte | MITRE ATT&CK | Status |
-| --- | --- | --- | --- | --- |
-| DET-001 | Brute force SSH seguido de login bem-sucedido | sshd | [T1110.001](https://attack.mitre.org/techniques/T1110/001/) | ⏳ |
-| DET-002 | Conta adicionada ao grupo Administradores | Windows Security | [T1098](https://attack.mitre.org/techniques/T1098/) | ⏳ |
-| DET-003 | Persistência em chave Run do registro | Sysmon | [T1547.001](https://attack.mitre.org/techniques/T1547/001/) | ⏳ |
-| DET-004 | Tentativa de desativar o Microsoft Defender | Sysmon / Defender | [T1562.001](https://attack.mitre.org/techniques/T1562/001/) | ⏳ |
-| DET-005 | PowerShell ofuscado ou download em memória | PowerShell 4104 | [T1059.001](https://attack.mitre.org/techniques/T1059/001/) | ⏳ |
-| DET-006 | Usuário adicionado ao grupo wheel | auditd | [T1098](https://attack.mitre.org/techniques/T1098/) | ⏳ |
+| ID | Detecção | Fonte | MITRE ATT&CK |
+| --- | --- | --- | --- |
+| DET-001 | Brute force SSH seguido de login bem-sucedido | sshd | [T1110.001](https://attack.mitre.org/techniques/T1110/001/) |
+| DET-002 | Conta adicionada ao grupo Administradores | Windows Security | [T1098](https://attack.mitre.org/techniques/T1098/) |
+| DET-003 | Persistência em chave Run do registro | Sysmon | [T1547.001](https://attack.mitre.org/techniques/T1547/001/) |
+| DET-004 | Tentativa de desativar o Microsoft Defender | Sysmon / Defender | [T1562.001](https://attack.mitre.org/techniques/T1562/001/) |
+| DET-005 | PowerShell ofuscado ou download em memória | PowerShell 4104 | [T1059.001](https://attack.mitre.org/techniques/T1059/001/) |
+| DET-006 | Usuário adicionado ao grupo wheel | auditd | [T1098](https://attack.mitre.org/techniques/T1098/) |
 
 **Ciclo de desenvolvimento de cada detecção:** simular o comportamento → analisar o evento bruto → verificar a cobertura nativa → escrever a regra → testar no `wazuh-logtest` → validar no dashboard → testar falsos positivos → documentar.
 
