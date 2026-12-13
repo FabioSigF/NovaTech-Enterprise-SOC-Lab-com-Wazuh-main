@@ -227,7 +227,7 @@ O objetivo é manter um histórico técnico que permita reproduzir os cenários 
 | 1. Infraestrutura | Agentes, grupos, Sysmon, auditd, validação da coleta | ✅ Concluída |
 | 2. Monitoramento | FIM, detecção de vulnerabilidades e hardening CIS (SCA) | ✅ Concluída |
 | 3. Detection Engineering | Biblioteca de detecções próprias | ✅ Concluída |
-| 4. Simulação de ataques | Atomic Red Team e matriz de cobertura | ⏳ Planejada |
+| 4. Simulação de ataques | Atomic Red Team e matriz de cobertura | 🔄 Em andamento |
 | 5. Resposta a incidentes | Active Response e runbook | ⏳ Planejada |
 | 6. Incidente completo | Relatório NVT-2026-001 | ⏳ Planejada |
 | 7. Portfólio | Vídeo de demonstração e publicação | ⏳ Planejada |
@@ -242,7 +242,8 @@ O registro diário do que foi feito, dos problemas encontrados e de como foram r
 | Conformidade CIS — `ws-financeiro01` | 25% → **56%** ([relatório](reports/sca.md)) |
 | Conformidade CIS — `srv-app01` e `srv-web01` | 34% → **67%** |
 | Vulnerabilidade com exploração ativa (KEV) corrigida | CVE-2025-0411 no 7-Zip ([relatório](reports/vulnerabilidades.md)) |
-| Detecções próprias validadas | 4 de 6: DET-002, DET-003, DET-005 e DET-006 ([biblioteca](detections/README.md)) |
+| Detecções próprias validadas | 6 de 6: DET-001, DET-002, DET-003, DET-004, DET-005 e DET-006 ([biblioteca](detections/README.md)) |
+| Técnicas de ataque testadas (Windows) | 7, todas detectadas ou prevenidas ([matriz](simulations/fase4-cobertura.md)) |
 | Falhas de medição do SCA identificadas | Checks reprovados só por causa do idioma (pt-BR) e 3 erros na política CIS do Rocky Linux 10 |
 
 ## 8. Telemetria coletada

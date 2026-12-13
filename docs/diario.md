@@ -252,3 +252,54 @@ O arquivo `agent.conf` contém configurações centralizadas que o Wazuh Manager
 ![DET-005 no ws-financeiro01](img/ws-financeiro01-mitre1059.png)
 
 🧱 **Fase 3 concluída**, com DET-002, DET-003, DET-005 e DET-006 validadas e fichas em [`detections/`](../detections/). DET-001 e DET-004 ficaram para depois.
+
+---
+
+## Semana 5 — Fase 4: Simulação de ataques
+
+### Sexta e sábado, 11-12/12/2026 — Atomic Red Team e a bateria de testes no Windows
+
+🧱 Instalei o Invoke-AtomicRedTeam no ws-financeiro01 e executei as técnicas do plano, comparando o que as minhas regras pegam, o que as regras nativas pegam e o que escapa. Matriz completa em [`simulations/fase4-cobertura.md`](../simulations/fase4-cobertura.md).
+
+**Resultado:** das 7 técnicas de Windows testadas, todas terminaram em detecção ou prevenção — 5 por regra própria, 2 por regra nativa, 1 prevenida com detecção genérica a melhorar.
+
+⚠️ **Impasse: os atomics baixavam incompletos.** A pasta vinha com 354 técnicas e sem o T1562.001. Testei caminho curto, reinstalei, e no fim descobri que essa técnica simplesmente não existe nesta versão do Atomic Red Team (a lista vai de T1001 a T1690, sem o T1562).
+✅ Validei a DET-004 sem o Atomic, com o comando que a regra procura (`Set-MpPreference`). Lição: não depender de uma única ferramenta; saber qual comportamento a regra detecta permite testar de outro jeito.
+
+💡 **A DET-004 só pega o comportamento de script, não a digitação interativa.** Um `Set-MpPreference` digitado numa janela já aberta não cria processo novo, então não gera Sysmon evento 1 e a regra não dispara. Rodando como processo (`powershell.exe -Command "..."`), a 100401 pegou. Documentei a limitação na ficha DET-004.
+
+### Sábado, 12/12/2026 — Incidente de infraestrutura no meio dos testes
+
+⚠️ **Impasse grave: as regras de Sysmon e PowerShell pararam de disparar.** A DET-004 e a DET-005, que tinham funcionado na Fase 3, ficaram mudas. Os eventos existiam na VM (Sysmon e 4104 recentes), mas não chegavam ao Wazuh. As regras nativas de Security (tarefa agendada, evento 4698) continuavam funcionando.
+✅ O `agent.conf` do grupo estava vazio no servidor (`<agent_config></agent_config>`), e os archives também estavam desligados. Uma restauração de snapshot do servidor reverteu a configuração. Restaurei o `agent.conf` e os archives a partir da configuração versionada no Git, reiniciei o agente, e as regras voltaram a disparar.
+
+💡 Esse foi o episódio mais instrutivo da fase. Um "não detectado" pode ser falha de **regra** ou de **coleta**, e só dá para distinguir confirmando que o evento chega. E a configuração versionada no Git foi o que permitiu restaurar tudo rápido — o argumento vivo de "infraestrutura como código". Passei a confirmar cada detecção com `rule.id:...` logo após o teste, em vez de assumir que funciona.
+
+### Detecções validadas na fase
+
+| Técnica | Regra | Resultado |
+| --- | --- | --- |
+| T1547.001 (chave Run) | DET-003 / 100300 | Detectado (própria) |
+| T1053.005 (tarefa agendada) | nativa 60228 | Detectado (nativa, nível 4) |
+| T1562.001 (desativar Defender) | DET-004 / 100401 | Detectado (própria) |
+| T1059.001 (PowerShell) | DET-005 / 100500, 100501 | Detectado (própria) |
+| T1136.001 (conta local) | DET-002 / 100202 | Detectado (própria) |
+| T1218.010 (regsvr32) | nativa 101101 | Prevenido (exit 5) + visível sem alerta útil |
+| T1105 (certutil) | nativa 92213, 92205 | Detectado (nativa) |
+| T1110.001 (brute force SSH) | DET-001 / 100101 | Detectado (própria) |
+| T1098 (usermod → wheel) | DET-006 / 100600 | Detectado (própria) |
+
+
+### Domingo, 13/12/2026 — Testes no Linux: brute force e escalada, e o snapshot de novo
+
+🧱 Fechei as duas detecções próprias de Linux que faltavam, a partir do Kali e do srv-app01:
+
+- **DET-001 (brute force SSH):** do Kali (10.10.10.50), 8 tentativas com senha errada via `sshpass` e depois um login válido. A 100101 (nível 13) disparou com `srcip` 10.10.10.50 — é a regra que marca "sucesso depois das falhas", o sinal de brute force que deu certo.
+- **DET-006 (escalada via wheel):** confirmei que o `usermod -aG wheel` dispara a 100600, não só o `gpasswd` da Fase 3.
+
+Com isso são **6 de 6 detecções próprias validadas**.
+
+⚠️ **Impasse: a DET-006 não disparava, mesmo com o auditd capturando o `usermod` na origem.** No srv-app01 o `ausearch` mostrava o evento com a chave `audit-wazuh-c` e a palavra `wheel` — tudo que a regra pede. Mas no manager o archives não tinha nenhum evento de auditoria do srv-app01.
+✅ Era o mesmo snapshot outra vez: o `agent.conf` do grupo `linux-servers` também tinha sido zerado, então o agente não lia mais o `/var/log/audit/audit.log`. Restaurei o arquivo da config versionada no Git, reiniciei o manager, e a 100600 voltou.
+
+💡 O incidente do snapshot cegou **dois** grupos de agentes — o Windows e o Linux — em dias diferentes, e os dois foram recuperados da mesma pasta de configuração no Git. É o argumento de "infraestrutura como código" aparecendo duas vezes na mesma fase. Reforçou o hábito: depois de restaurar qualquer coisa, confirmar que o evento chega ao manager (`archives.json`) antes de culpar a regra.

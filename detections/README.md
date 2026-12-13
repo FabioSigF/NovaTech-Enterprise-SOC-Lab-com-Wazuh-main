@@ -1,13 +1,13 @@
 # Biblioteca de detecções
 
-Status: **Fase 3 concluída** em 04/12/2026. Quatro das seis detecções próprias foram validadas no laboratório; cada uma tem uma ficha com evento de referência, lógica, teste, evidência, falsos positivos e resposta recomendada.
+Status: **Fase 4 em andamento.** As seis detecções próprias foram validadas no laboratório. Cada uma tem uma ficha com evento de referência, lógica, teste, evidência, falsos positivos e resposta recomendada. A matriz de cobertura dos testes com o Atomic Red Team está em [`../simulations/fase4-cobertura.md`](../simulations/fase4-cobertura.md).
 
 | ID | Detecção | Fonte | MITRE ATT&CK | Regras |
 | --- | --- | --- | --- | --- |
-| DET-001 | Brute force SSH seguido de login bem-sucedido | sshd | T1110.001 | 100100, 100101 |
+| [DET-001](DET-001.md) | Brute force SSH seguido de login bem-sucedido | sshd | T1110.001, T1078 | 100100, 100101 |
 | [DET-002](DET-002.md) | Conta adicionada ao grupo Administradores | Windows Security (4720, 4732) | T1136.001, T1098 | 100200, 100201, 100202 |
 | [DET-003](DET-003.md) | Persistência em chave Run do registro | Sysmon (13) | T1547.001 | 100300 |
-| DET-004 | Tentativa de desativar o Microsoft Defender | Sysmon (1), PowerShell (4104), Defender (5001) | T1562.001 | 100400, 100401, 100402 |
+| [DET-004](DET-004.md) | Tentativa de desativar o Microsoft Defender | Sysmon (1), PowerShell (4104), Defender (5001) | T1562.001 | 100400, 100401, 100402 |
 | [DET-005](DET-005.md) | PowerShell ofuscado ou download em memória | Sysmon (1), PowerShell (4104) | T1059.001, T1027, T1105 | 100500, 100501 | 
 | [DET-006](DET-006.md) | Usuário adicionado ao grupo wheel | auditd | T1098 | 100600 |
 
@@ -20,7 +20,9 @@ As regras estão em [`rules/local_rules.xml`](rules/local_rules.xml).
 | DET-002 | Criação de `suporte.ti` e inclusão em Administradores | 04/12 22:45 | 100202 ×2 e 100201 (correlação) | 8 / 14 |
 | DET-003 | Valor `Updater` criado em `HKLM\...\Run` | 04/12 22:52 | 100300 | 12 |
 | DET-005 | `powershell.exe -EncodedCommand` | 04/12 22:57 | 100500 | 12 |
+| DET-001 | 8 falhas SSH + login do Kali (10.10.10.50) | 13/12 11:14 | 100101 ×2 | 13 |
 | DET-006 | `gpasswd -d` / `gpasswd -a` no grupo `wheel` | 03/12 07:54 | 100600 ×2 | 12 |
+| DET-006 | `usermod -aG wheel teste.det006` | 13/12 11:35 | 100600 | 12 |
 | — | T1548.002 (contorno do UAC) com Invoke-AtomicTest | 02/12 06:52 | Regras nativas 92056, 92046, 92305, 92306, 92213, 92041 | 10 a 15 |
 
 ## Achados da fase
