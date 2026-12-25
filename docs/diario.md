@@ -303,3 +303,24 @@ Com isso são **6 de 6 detecções próprias validadas**.
 ✅ Era o mesmo snapshot outra vez: o `agent.conf` do grupo `linux-servers` também tinha sido zerado, então o agente não lia mais o `/var/log/audit/audit.log`. Restaurei o arquivo da config versionada no Git, reiniciei o manager, e a 100600 voltou.
 
 💡 O incidente do snapshot cegou **dois** grupos de agentes — o Windows e o Linux — em dias diferentes, e os dois foram recuperados da mesma pasta de configuração no Git. É o argumento de "infraestrutura como código" aparecendo duas vezes na mesma fase. Reforçou o hábito: depois de restaurar qualquer coisa, confirmar que o evento chega ao manager (`archives.json`) antes de culpar a regra.
+
+---
+
+### Quarta, 24/12/2026 — Fase 5: resposta automática e a caça ao gatilho fantasma
+
+🧱 Liguei o Active Response. A vitrine é o `firewall-drop` no Linux: quando a DET-001 detecta brute force SSH, o Wazuh cria uma regra de `iptables` que derruba o IP do atacante por 10 minutos e a remove sozinho depois. Testado do Kali: as tentativas travaram no meio da rajada e o `active-responses.log` registrou o `add` e, após o timeout, o `delete`. Bloqueou **e** reverteu.
+
+⚠️ **Impasse longo: o AR não agia, parecia quebrado.** A contenção de conta no Windows e o `firewall-drop` no Linux ficavam mudos, mesmo com as regras configuradas e os comandos no `ar.conf`. Passei por várias hipóteses — script, config do agente, `.cmd`, regra de correlação.
+
+💡 **A causa real era um gatilho que nunca disparava.** O `firewall-drop` estava amarrado à DET-001a (regra 100100), e a 100100 encadeava `<if_sid>40111</if_sid>` — um pai que **não dispara neste ruleset**. O ataque estava sendo detectado o tempo todo, mas por outras regras (a 5551 do PAM, nível 10). Reapontei a DET-001a para a regra nativa de brute force do sshd (5712) e o bloqueio passou a agir na hora. Lição: um AR silencioso pode ser um gatilho que nunca chega, não o AR em si — confira qual regra realmente dispara antes de culpar a resposta.
+
+⚠️ **Dois achados de caminho:**
+
+- O Rocky Linux 10 traz o OpenSSH com `PerSourcePenalties` ligado por padrão (proteção de brute force embutida no próprio sshd). Ele bloqueava o Kali antes de o Wazuh ver falhas suficientes — desliguei no laboratório para o Wazuh ser quem responde.
+- O Active Response de conta no Windows (`execd` com script `.cmd`) não despachou de forma confiável. Decisão madura: deixei a contenção de conta como **passo de runbook manual** (o comando foi validado na mão) e mantive o `firewall-drop` do Linux como a resposta automática. Automatizar ação agressiva no Windows nem sempre vale o risco.
+
+✅ **Notificação no Slack validada.** Liguei a integração nativa do Wazuh com o Slack (`<integration>`, nível ≥ 12). O primeiro envio falhou por webhook errado; corrigido, o alerta chega no canal com regra, nível, agente e técnica MITRE. O `hook_url` é segredo e fica fora do Git — placeholder no `ossec.conf.trechos.xml`, URL real só no `ossec.conf` do servidor.
+
+✅ **Coleta de evidências validada.** Um AR dispara em alertas graves de Linux (DET-001/100101 e DET-006/100600) e salva `ps`/`ss`/`last`/`who` em `/var/ossec/evidencias/<data-hora>`. Pegadinha: a primeira versão do script dependia do `jq` e falhava **em silêncio** quando ele não estava instalado (saía antes do `mkdir`). Reescrevi sem `jq` (checo o `command` com `grep`). Script versionado em [`active-response/coletar-evidencias.sh`](../active-response/coletar-evidencias.sh).
+
+🧭 **Pendente da fase:** o `active-response/RUNBOOK.md` (5.4) e a Publicação 5.

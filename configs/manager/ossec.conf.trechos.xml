@@ -34,3 +34,51 @@
       enabled: true
   Seguido de: systemctl restart filebeat
 -->
+
+<!-- ===================== Fase 5: resposta a incidentes ===================== -->
+
+<!-- Fase 5: IPs que o Active Response NUNCA bloqueia (gestao). Troque pelos reais. -->
+<global>
+  <white_list>127.0.0.1</white_list>
+  <white_list>IP_DO_SERVIDOR_WAZUH</white_list>
+  <white_list>IP_DA_ESTACAO_ADMIN</white_list>
+  <white_list>IP_DO_GATEWAY</white_list>
+</global>
+
+<!-- Fase 5: bloqueio automatico de IP no brute force SSH.
+     Gatilho: DET-001a (regra 100100), que encadeia a regra nativa de brute
+     force do sshd (5712). Bloqueia o srcip por 600s e remove no timeout. -->
+<active-response>
+  <command>firewall-drop</command>
+  <location>local</location>
+  <rules_id>100100</rules_id>
+  <timeout>600</timeout>
+</active-response>
+
+<!-- Fase 5: coleta de evidencias (ps/ss/last/who) em alertas graves de Linux.
+     Gatilho: DET-001 (100101) e DET-006 (100600).
+     Script versionado em active-response/coletar-evidencias.sh ->
+     /var/ossec/active-response/bin/ (dono root:wazuh, modo 750).
+     Salva um retrato do sistema em /var/ossec/evidencias/<data-hora>. -->
+<command>
+  <name>coletar-evidencias</name>
+  <executable>coletar-evidencias.sh</executable>
+  <timeout_allowed>no</timeout_allowed>
+</command>
+<active-response>
+  <command>coletar-evidencias</command>
+  <location>local</location>
+  <rules_id>100101,100600</rules_id>
+</active-response>
+
+<!-- Fase 5: notificacao no Slack para alertas de nivel >= 12.
+     ATENCAO: o hook_url e um SEGREDO (da acesso de escrita ao canal). NAO
+     versione a URL real. Mantenha-a so no ossec.conf do servidor; aqui fica
+     apenas um placeholder. O servidor Wazuh precisa de saida para
+     hooks.slack.com:443 (testar: curl -s -o /dev/null -w '%{http_code}' https://hooks.slack.com). -->
+<integration>
+  <name>slack</name>
+  <hook_url>https://hooks.slack.com/services/SEU/WEBHOOK/AQUI</hook_url>
+  <level>12</level>
+  <alert_format>json</alert_format>
+</integration>

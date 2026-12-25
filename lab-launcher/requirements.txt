@@ -1,0 +1,4 @@
+paramiko>=3.4
+keyring>=25
+psutil>=5.9
+cryptography>=42

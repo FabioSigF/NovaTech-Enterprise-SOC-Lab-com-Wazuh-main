@@ -30,7 +30,7 @@
 
   <!-- DET-001a: varias falhas SSH do mesmo IP. Gatilho do bloqueio na Fase 5 -->
   <rule id="100100" level="10">
-    <if_sid>40111</if_sid>
+    <if_sid>5712</if_sid>
     <program_name>^sshd</program_name>
     <description>NovaTech DET-001a: multiplas falhas de login SSH a partir de $(srcip)</description>
     <mitre>

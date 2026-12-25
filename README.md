@@ -228,7 +228,7 @@ O objetivo é manter um histórico técnico que permita reproduzir os cenários 
 | 2. Monitoramento | FIM, detecção de vulnerabilidades e hardening CIS (SCA) | ✅ Concluída |
 | 3. Detection Engineering | Biblioteca de detecções próprias | ✅ Concluída |
 | 4. Simulação de ataques | Atomic Red Team e matriz de cobertura | 🔄 Em andamento |
-| 5. Resposta a incidentes | Active Response e runbook | ⏳ Planejada |
+| 5. Resposta a incidentes | Active Response e runbook | ✅ Concluída |
 | 6. Incidente completo | Relatório NVT-2026-001 | ⏳ Planejada |
 | 7. Portfólio | Vídeo de demonstração e publicação | ⏳ Planejada |
 
@@ -244,6 +244,7 @@ O registro diário do que foi feito, dos problemas encontrados e de como foram r
 | Vulnerabilidade com exploração ativa (KEV) corrigida | CVE-2025-0411 no 7-Zip ([relatório](reports/vulnerabilidades.md)) |
 | Detecções próprias validadas | 6 de 6: DET-001, DET-002, DET-003, DET-004, DET-005 e DET-006 ([biblioteca](detections/README.md)) |
 | Técnicas de ataque testadas (Windows) | 7, todas detectadas ou prevenidas ([matriz](simulations/fase4-cobertura.md)) |
+| Resposta automática (Fase 5) | Bloqueio de IP, coleta de evidências e alerta no Slack, validados ([runbook](active-response/RUNBOOK.md)) |
 | Falhas de medição do SCA identificadas | Checks reprovados só por causa do idioma (pt-BR) e 3 erros na política CIS do Rocky Linux 10 |
 
 ## 8. Telemetria coletada

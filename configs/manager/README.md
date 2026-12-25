@@ -5,7 +5,7 @@
 | [`shared/windows-workstations/agent.conf`](shared/windows-workstations/agent.conf) | `/var/ossec/etc/shared/windows-workstations/agent.conf` | 1 e 2 |
 | [`shared/linux-servers/agent.conf`](shared/linux-servers/agent.conf) | `/var/ossec/etc/shared/linux-servers/agent.conf` | 1 e 2 |
 | [`shared/web-servers/agent.conf`](shared/web-servers/agent.conf) | `/var/ossec/etc/shared/web-servers/agent.conf` | 1 e 2 |
-| [`ossec.conf.trechos.xml`](ossec.conf.trechos.xml) | Trechos do `/var/ossec/etc/ossec.conf` | 1 e 2 |
+| [`ossec.conf.trechos.xml`](ossec.conf.trechos.xml) | Trechos do `/var/ossec/etc/ossec.conf` | 1, 2 e 5 |
 | [`ism-retencao-30d.json`](ism-retencao-30d.json) | Dashboard > Index Management > Index policies | 1 |
 | [`chrony-servidor.conf`](chrony-servidor.conf) | Trechos do `/etc/chrony.conf` | 0 |
 
