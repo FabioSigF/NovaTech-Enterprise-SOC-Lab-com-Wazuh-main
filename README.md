@@ -227,10 +227,9 @@ O objetivo é manter um histórico técnico que permita reproduzir os cenários 
 | 1. Infraestrutura | Agentes, grupos, Sysmon, auditd, validação da coleta | ✅ Concluída |
 | 2. Monitoramento | FIM, detecção de vulnerabilidades e hardening CIS (SCA) | ✅ Concluída |
 | 3. Detection Engineering | Biblioteca de detecções próprias | ✅ Concluída |
-| 4. Simulação de ataques | Atomic Red Team e matriz de cobertura | 🔄 Em andamento |
+| 4. Simulação de ataques | Atomic Red Team e matriz de cobertura | ✅ Concluída |
 | 5. Resposta a incidentes | Active Response e runbook | ✅ Concluída |
-| 6. Incidente completo | Relatório NVT-2026-001 | ⏳ Planejada |
-| 7. Portfólio | Vídeo de demonstração e publicação | ⏳ Planejada |
+| 6. Incidente completo | Relatório NVT-2026-001 | ✅ Concluída |
 
 O registro diário do que foi feito, dos problemas encontrados e de como foram resolvidos está em [`docs/diario.md`](docs/diario.md).
 
